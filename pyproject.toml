@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "A reinforcement learning AI agent that learns to play Minecraft autonomously"
 readme = "README.md"
 license = {text = "MIT"}
-requires-python = ">=3.10,<3.11"
+requires-python = ">=3.10"
 dependencies = [
     "minestudio>=1.1.4",
     "torch>=2.0.0",

@@ -35,7 +35,9 @@ class MinecraftCNN(BaseFeaturesExtractor):
     def __init__(self, observation_space: spaces.Box, features_dim: int = 512):
         super().__init__(observation_space, features_dim)
 
-        n_input_channels = observation_space.shape[2]  # HWC format
+        # SB3 VecTransposeImage converts HWC -> CHW before reaching the extractor,
+        # so observation_space.shape is (C, H, W) here.
+        n_input_channels = observation_space.shape[0]
 
         self.cnn = nn.Sequential(
             # Block 1: 128x128 -> 32x32
@@ -60,9 +62,9 @@ class MinecraftCNN(BaseFeaturesExtractor):
             nn.Flatten(),
         )
 
-        # Compute the flattened size
+        # Compute the flattened size using the actual observation shape (C, H, W)
         with torch.no_grad():
-            sample = torch.zeros(1, n_input_channels, *observation_space.shape[:2])
+            sample = torch.zeros(1, *observation_space.shape)
             n_flatten = self.cnn(sample).shape[1]
 
         self.linear = nn.Sequential(
@@ -72,10 +74,7 @@ class MinecraftCNN(BaseFeaturesExtractor):
         )
 
     def forward(self, observations: torch.Tensor) -> torch.Tensor:
-        # SB3 provides observations in (B, H, W, C) format, convert to (B, C, H, W)
-        if observations.dim() == 4 and observations.shape[-1] in (1, 3):
-            observations = observations.permute(0, 3, 1, 2)
-        # Normalize to [0, 1]
+        # SB3 VecTransposeImage already provides (B, C, H, W) format
         observations = observations.float() / 255.0
         return self.linear(self.cnn(observations))
 
@@ -90,7 +89,8 @@ class ImpalaCNN(BaseFeaturesExtractor):
     def __init__(self, observation_space: spaces.Box, features_dim: int = 512):
         super().__init__(observation_space, features_dim)
 
-        n_input_channels = observation_space.shape[2]
+        # observation_space.shape is (C, H, W) after VecTransposeImage
+        n_input_channels = observation_space.shape[0]
 
         self.block1 = self._make_block(n_input_channels, 16)
         self.block2 = self._make_block(16, 32)
@@ -98,9 +98,9 @@ class ImpalaCNN(BaseFeaturesExtractor):
 
         self.flatten = nn.Flatten()
 
-        # Compute flattened size
+        # Compute flattened size using actual observation shape (C, H, W)
         with torch.no_grad():
-            sample = torch.zeros(1, n_input_channels, *observation_space.shape[:2])
+            sample = torch.zeros(1, *observation_space.shape)
             n_flatten = self.flatten(self.block3(self.block2(self.block1(sample)))).shape[1]
 
         self.fc = nn.Sequential(
@@ -118,8 +118,7 @@ class ImpalaCNN(BaseFeaturesExtractor):
         )
 
     def forward(self, observations: torch.Tensor) -> torch.Tensor:
-        if observations.dim() == 4 and observations.shape[-1] in (1, 3):
-            observations = observations.permute(0, 3, 1, 2)
+        # SB3 VecTransposeImage already provides (B, C, H, W) format
         observations = observations.float() / 255.0
         x = self.block1(observations)
         x = self.block2(x)
