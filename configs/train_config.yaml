@@ -1,0 +1,99 @@
+# Training configuration for Minecraft RL Agent
+# Override any parameter via CLI: python -m minecraft_ai.train training.total_timesteps=500000
+
+env:
+  # Environment settings
+  action_type: "env"               # Action space type: "env" (raw) or "agent" (VPT-compatible)
+  image_width: 128                 # Observation image width
+  image_height: 128                # Observation image height
+  max_episode_steps: 6000          # Max steps per episode (~5 min at 20 TPS)
+  seed: 42
+
+  # Task-specific callbacks
+  initial_commands:
+    - "/gamemode survival"
+    - "/difficulty normal"
+
+  # Reward configuration
+  rewards:
+    - event: "mine_block"
+      objects: ["log", "log2"]
+      reward: 1.0
+      identity: "mine_wood"
+      max_reward_times: 50
+    - event: "mine_block"
+      objects: ["cobblestone", "stone"]
+      reward: 0.5
+      identity: "mine_stone"
+      max_reward_times: 100
+    - event: "mine_block"
+      objects: ["coal_ore", "iron_ore", "gold_ore", "diamond_ore"]
+      reward: 5.0
+      identity: "mine_ore"
+      max_reward_times: 30
+    - event: "craft_item"
+      objects: ["planks", "stick", "crafting_table"]
+      reward: 2.0
+      identity: "craft_basic"
+      max_reward_times: 20
+    - event: "craft_item"
+      objects: ["wooden_pickaxe", "stone_pickaxe", "iron_pickaxe"]
+      reward: 10.0
+      identity: "craft_tools"
+      max_reward_times: 10
+    - event: "kill_entity"
+      objects: ["cow", "pig", "sheep", "chicken"]
+      reward: 3.0
+      identity: "kill_passive"
+      max_reward_times: 20
+    - event: "kill_entity"
+      objects: ["zombie", "skeleton", "spider", "creeper"]
+      reward: 8.0
+      identity: "kill_hostile"
+      max_reward_times: 20
+
+  # Survival rewards
+  survival_reward_per_step: 0.001  # Small reward for staying alive
+  health_loss_penalty: -0.5        # Penalty per health point lost
+  death_penalty: -10.0             # Penalty for dying
+
+training:
+  # Algorithm: PPO
+  algorithm: "ppo"
+  total_timesteps: 1_000_000
+  learning_rate: 0.0003
+  n_steps: 2048                    # Steps per rollout
+  batch_size: 64
+  n_epochs: 10                     # PPO epochs per update
+  gamma: 0.999                     # Discount factor (high for long-horizon tasks)
+  gae_lambda: 0.95                 # GAE lambda
+  clip_range: 0.2                  # PPO clip range
+  ent_coef: 0.01                   # Entropy coefficient (exploration)
+  vf_coef: 0.5                     # Value function coefficient
+  max_grad_norm: 0.5               # Gradient clipping
+
+  # CNN feature extractor settings
+  features_extractor:
+    architecture: "nature_cnn"     # CNN architecture: nature_cnn, impala_cnn, custom
+    features_dim: 512              # Output dimension of feature extractor
+
+  # Parallel environments
+  n_envs: 1                        # Number of parallel environments
+  
+  # Checkpointing
+  save_freq: 50000                 # Save checkpoint every N steps
+  checkpoint_dir: "./checkpoints"
+  
+  # Logging
+  log_dir: "./logs"
+  tensorboard: true
+  wandb:
+    enabled: false
+    project: "minecraft-rl-agent"
+    entity: null
+
+evaluation:
+  n_episodes: 10                   # Number of evaluation episodes
+  deterministic: true              # Use deterministic policy
+  record_video: true               # Record evaluation videos
+  video_dir: "./videos"
